@@ -1,6 +1,9 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>TOCFL Listening</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f3b33">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TOCFL"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="claude:search" content="A listening player for TOCFL vocabulary from Novice 1 to Level 3, with Taiwan Mandarin audio tracks of fifty words each. Pick a level and direction, Chinese to English or English to Chinese, and the tracks play one after another while the current word appears on a large flash card that reveals its answer after a recall pause. Looks like a deck of paper word cards on a deep green ground with a red seal accent. Also called an audio flashcard player or vocabulary podcast.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -14,7 +17,10 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
-.top{background:var(--band);color:#eef3ee}
+.top{background:var(--band);color:#eef3ee;padding-top:max(clamp(20px,4vw,48px),calc(env(safe-area-inset-top) + 12px))}
+body{padding-bottom:env(safe-area-inset-bottom)}
+.off{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-6px 0 18px;font-size:14px;color:var(--mut)}
+.off button{background:var(--band);color:#fff}.off button[disabled]{opacity:.6;cursor:default}
 .wrap{max-width:1100px;margin:0 auto}
 h1{font-size:clamp(26px,4vw,36px);line-height:1.05;margin:0 0 4px;font-weight:700;text-wrap:balance}
 .sub{color:#b9cdc5;margin:0 0 20px;font-size:15px}
@@ -87,11 +93,12 @@ h2{font-size:20px;margin:0 0 10px}
 </div></div></section>
 <section class="band"><div class="wrap">
  <div class="pick"><div class="seg" id="lv" role="group" aria-label="Level"></div><div class="seg" id="dir" role="group" aria-label="Direction"></div></div>
+ <div class="off" id="off" hidden><button id="save">Save this level for offline</button><span id="offs"></span></div>
  <div class="cols">
   <div><h2 id="th">Tracks</h2><ul class="list" id="tracks"></ul></div>
   <div><h2 id="wh">Words in this track</h2><ul class="list words" id="words"></ul></div>
  </div>
- <p class="note">Each word: the prompt plays (Mandarin twice, or English once), then a three-second pause to recall, then the answer. Words with more than one reading are said with a short example, such as 行，銀行. If playback stops when your phone screen locks, use the same MP3 files from your Music\TOCFL Listening folder in any music app. Word list from the official TOCFL vocabulary (2023 edition); English meanings are short study glosses.</p>
+ <p class="note">Each word: the prompt plays (Mandarin twice, or English once), then a three-second pause to recall, then the answer. Words with more than one reading are said with a short example, such as 行，銀行. To install: on iPhone, open this page in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome, tap the menu, then Install app. Save a level for offline to listen without internet. Word list from the official TOCFL vocabulary (2023 edition); English meanings are short study glosses.</p>
  <p class="note" id="err" hidden></p>
 </div></section>
 <audio id="au" preload="metadata"></audio>
@@ -106,8 +113,17 @@ let D=null, st={lv:'N1',dir:'zh-en',ti:0,wi:-1};
 const store={get(){try{return JSON.parse(localStorage.getItem('tocfl-listen')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('tocfl-listen',JSON.stringify(v))}catch(e){}}};
 const tracks=()=>D.tracks.filter(t=>t.level===st.lv&&t.dir===st.dir);
 const cur=()=>tracks()[st.ti];
+const SW='serviceWorker' in navigator && 'caches' in window;
+async function offState(){if(!SW)return;$('off').hidden=false;const files=D.tracks.filter(t=>t.level===st.lv).map(t=>t.file);
+ const c=await caches.open('tocfl-audio-v1');let have=0;for(const f of files)if(await c.match(new URL(f,location.href).pathname))have++;
+ const name=LV.find(l=>l[0]===st.lv)[1];$('offs').textContent=have===files.length?`${name} is saved on this phone and plays without internet.`:have?`${have} of ${files.length} tracks saved.`:`Saves ${files.length} tracks so ${name} plays without internet.`;
+ $('save').disabled=have===files.length;$('save').textContent=have===files.length?'Saved':'Save this level for offline'}
+async function saveLevel(){const files=D.tracks.filter(t=>t.level===st.lv).map(t=>t.file);const c=await caches.open('tocfl-audio-v1');$('save').disabled=true;let i=0;
+ try{for(const f of files){i++;$('offs').textContent=`Saving ${i} of ${files.length}…`;const p=new URL(f,location.href).pathname;if(await c.match(p))continue;const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw 0;await c.put(p,r)}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}catch(e){$('offs').textContent='Saving stopped. Check your connection and try again.';$('save').disabled=false;return}
+ offState()}
 function seg(el,items,key){el.innerHTML=items.map(([k,l])=>`<button aria-pressed="${st[key]===k}" data-k="${k}">${esc(l)}</button>`).join('');
- el.onclick=e=>{const b=e.target.closest('button');if(!b)return;st[key]=b.dataset.k;st.ti=0;render();load(false)}}
+ el.onclick=e=>{const b=e.target.closest('button');if(!b)return;st[key]=b.dataset.k;st.ti=0;render();load(false);offState()}}
 function render(){
  seg($('lv'),LV,'lv');seg($('dir'),DIR,'dir');
  const T=tracks();$('th').textContent=`Tracks · ${LV.find(l=>l[0]===st.lv)[1]} · ${DIR.find(d=>d[0]===st.dir)[1]}`;
@@ -147,6 +163,8 @@ function prevTrack(){if(au.currentTime>5){au.currentTime=0;return}if(st.ti>0){st
 function jumpWord(d){const t=cur();if(!t)return;let j=st.wi+d;if(d<0&&st.wi>=0&&au.currentTime-t.marks[st.wi][0]>2)j=st.wi;j=Math.max(0,Math.min(t.marks.length-1,j));au.currentTime=t.marks[j][0]-0.05;}
 $('pp').onclick=()=>{if(!au.src)load(false);au.paused?play():au.pause()};
 $('nt').onclick=()=>nextTrack(false);$('pt').onclick=prevTrack;$('nw').onclick=()=>jumpWord(1);$('pw').onclick=()=>jumpWord(-1);
+$('save').onclick=saveLevel;
+if(SW)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('sp').onchange=()=>{au.playbackRate=+$('sp').value;save()};$('early').onchange=()=>{tick();save()};$('cont').onchange=save;
 $('bar').onclick=e=>{const r=$('bar').getBoundingClientRect();if(au.duration)au.currentTime=au.duration*(e.clientX-r.left)/r.width};
 document.addEventListener('keydown',e=>{if(e.target.closest('select,input'))return;if(e.key===' '){e.preventDefault();$('pp').click()}else if(e.key==='ArrowRight')jumpWord(1);else if(e.key==='ArrowLeft')jumpWord(-1)});
@@ -157,6 +175,6 @@ function meta(){if(!('mediaSession' in navigator))return;const t=cur();try{
 function save(){store.set({lv:st.lv,dir:st.dir,ti:st.ti,at:au.currentTime||0,sp:$('sp').value,early:$('early').checked,cont:$('cont').checked})}
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;const s=store.get();
  if(s&&d.tracks.some(t=>t.level===s.lv&&t.dir===s.dir)){st.lv=s.lv;st.dir=s.dir;st.ti=s.ti||0;$('sp').value=s.sp||'1';$('early').checked=!!s.early;$('cont').checked=s.cont!==false}
- if(!cur())st.ti=0;render();load(false,s&&s.at)}).catch(()=>{$('err').hidden=false;$('err').textContent='The word list could not be loaded.'});
+ if(!cur())st.ti=0;render();load(false,s&&s.at);offState()}).catch(()=>{$('err').hidden=false;$('err').textContent='The word list could not be loaded.'});
 }
 </script></body></html>
