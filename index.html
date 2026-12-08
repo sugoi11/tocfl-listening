@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TOCFL Listening</title>
+<meta name="claude:search" content="A listening player for TOCFL vocabulary from Novice 1 to Level 3, with Taiwan Mandarin audio tracks of fifty words each. Pick a level and direction, Chinese to English or English to Chinese, and the tracks play one after another while the current word appears on a large flash card that reveals its answer after a recall pause. Looks like a deck of paper word cards on a deep green ground with a red seal accent. Also called an audio flashcard player or vocabulary podcast.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm study companion, quiet and focused
+   IDEA: a ring of paper word cards (單字卡) you flip while a tape plays
+   PICTURE: one large card showing the current word, prompt then answer
+   COLOUR and TYPE: deep jade-green ground, rice-paper card, seal red accent; Noto Serif TC for hanzi, Inter for UI
+   LAYOUT: card + transport on the green band, level/direction pickers, track list and word list below */
+:root{color-scheme:light dark;--bg:light-dark(#f4efe4,#141a18);--ink:light-dark(#1d2724,#ece6d8);--mut:light-dark(#5d6964,#a7b0aa);--line:light-dark(#ddd4c2,#2c3632);--band:#0f3b33;--paper:#f7f2e7;--red:#d6402b;--hi:light-dark(#fff8e8,#1f2a26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.top{background:var(--band);color:#eef3ee}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05;margin:0 0 4px;font-weight:700;text-wrap:balance}
+.sub{color:#b9cdc5;margin:0 0 20px;font-size:15px}
+.stage{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:center}
+.card{position:relative;background:var(--paper);color:#1d2724;border-radius:14px;padding:28px 24px 22px;min-height:300px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;box-shadow:0 1px 0 #fff inset,0 18px 0 -8px #d9d0bd,0 30px 0 -16px #bcb19a,0 30px 50px rgba(0,0,0,.35)}
+.card::before{content:"";position:absolute;top:14px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--band);box-shadow:inset 0 2px 3px rgba(0,0,0,.5)}
+.seal{position:absolute;top:14px;right:16px;background:var(--red);color:#fff;font:700 13px/1 "Noto Serif TC",serif;padding:6px 7px;border-radius:4px;letter-spacing:1px}
+.num{position:absolute;top:16px;left:18px;font-size:13px;color:#7b867f}
+.hz{font:700 clamp(56px,10vw,96px)/1.1 "Noto Serif TC",serif;margin:14px 0 4px;word-break:keep-all}
+.py{font-size:22px;color:#3c5b51;min-height:1.5em}
+.en{font-size:21px;font-weight:600;min-height:1.5em;margin-top:6px;max-width:28ch}
+.hidden{visibility:hidden}
+.q{font-size:13px;color:#8a7f6a;margin-top:12px;min-height:1.4em}
+.side{display:flex;flex-direction:column;gap:14px}
+.now{font-size:15px;color:#cfe0d8}.now b{color:#fff;font-size:18px;display:block}
+.bar{height:6px;background:#295a50;border-radius:3px;cursor:pointer;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:#f3c9a0;border-radius:3px;width:0}
+.time{display:flex;justify-content:space-between;font-size:13px;color:#b9cdc5;font-variant-numeric:tabular-nums}
+.tr{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;border:1px solid transparent}
+button:focus-visible{outline:3px solid #f3c9a0;outline-offset:2px}
+.tb{background:#1d5247;color:#fff;border-color:#2e6a5d}.tb:hover{background:#246356}
+.play{background:var(--red);color:#fff;min-width:64px;font-weight:700;font-size:18px}
+.opt{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:#cfe0d8;align-items:center}
+.opt label{display:flex;gap:6px;align-items:center;min-height:44px;cursor:pointer}
+.opt select{font:inherit;font-size:16px;border-radius:8px;padding:6px 8px;background:#1d5247;color:#fff;border:1px solid #2e6a5d}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--red)}
+.pick{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{background:transparent;color:var(--ink);border-color:var(--line)}
+.seg button[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px}
+h2{font-size:20px;margin:0 0 10px}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.list li{border-bottom:1px solid var(--line)}
+.list button{width:100%;display:flex;justify-content:space-between;gap:10px;background:none;color:var(--ink);text-align:left;border-radius:0;padding:8px 6px}
+.list button:hover{background:var(--hi)}
+.list .on{background:var(--hi);box-shadow:inset 4px 0 0 var(--red)}
+.list small{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.words{max-height:520px;overflow:auto}
+.words .w{font:700 19px "Noto Serif TC",serif;min-width:4.5em}
+.words .p{color:var(--mut);min-width:7em}
+.words .e{flex:1}
+.note{font-size:14px;color:var(--mut);max-width:70ch;margin-top:26px}
+@media(max-width:760px){.stage,.cols{grid-template-columns:minmax(0,1fr)}.card{min-height:250px}.words .p{display:none}}
+@media(prefers-reduced-motion:no-preference){.flip{animation:f .35s ease}@keyframes f{from{transform:rotateX(70deg);opacity:.2}to{transform:none;opacity:1}}}
+</style></head><body>
+<section class="band top"><div class="wrap">
+<h1>TOCFL Listening</h1><p class="sub" id="sub">Novice 1 to Level 3 · 2,399 words · Taiwan Mandarin voice</p>
+<div class="stage">
+ <div class="card" id="card"><span class="num" id="num">—</span><span class="seal" id="seal">中→EN</span>
+  <div class="hz" id="hz">聽</div><div class="py" id="py">tīng</div><div class="en" id="en">Press play to start</div><div class="q" id="q"></div></div>
+ <div class="side">
+  <div class="now" id="now"><b>Choose a track</b>Tracks play one after another.</div>
+  <div class="bar" id="bar"><i id="fill"></i></div>
+  <div class="time"><span id="t0">0:00</span><span id="t1">0:00</span></div>
+  <div class="tr">
+   <button class="tb" id="pt" aria-label="Previous track">⏮</button>
+   <button class="tb" id="pw" aria-label="Previous word">‹ Word</button>
+   <button class="play" id="pp" aria-label="Play">▶</button>
+   <button class="tb" id="nw" aria-label="Next word">Word ›</button>
+   <button class="tb" id="nt" aria-label="Next track">⏭</button>
+  </div>
+  <div class="opt">
+   <label>Speed <select id="sp"><option>0.85</option><option selected>1</option><option>1.15</option><option>1.3</option></select></label>
+   <label><input type="checkbox" id="early"> Show answers right away</label>
+   <label><input type="checkbox" id="cont" checked> Continue into next level</label>
+  </div>
+ </div>
+</div></div></section>
+<section class="band"><div class="wrap">
+ <div class="pick"><div class="seg" id="lv" role="group" aria-label="Level"></div><div class="seg" id="dir" role="group" aria-label="Direction"></div></div>
+ <div class="cols">
+  <div><h2 id="th">Tracks</h2><ul class="list" id="tracks"></ul></div>
+  <div><h2 id="wh">Words in this track</h2><ul class="list words" id="words"></ul></div>
+ </div>
+ <p class="note">Each word: the prompt plays (Mandarin twice, or English once), then a three-second pause to recall, then the answer. Words with more than one reading are said with a short example, such as 行，銀行. If playback stops when your phone screen locks, use the same MP3 files from your Music\TOCFL Listening folder in any music app. Word list from the official TOCFL vocabulary (2023 edition); English meanings are short study glosses.</p>
+ <p class="note" id="err" hidden></p>
+</div></section>
+<audio id="au" preload="metadata"></audio>
+<script>
+{
+const LV=[['N1','Novice 1'],['N2','Novice 2'],['L1','Level 1'],['L2','Level 2'],['L3','Level 3']];
+const DIR=[['zh-en','中→EN'],['en-zh','EN→中']];
+const $=id=>document.getElementById(id), au=$('au');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+let D=null, st={lv:'N1',dir:'zh-en',ti:0,wi:-1};
+const store={get(){try{return JSON.parse(localStorage.getItem('tocfl-listen')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('tocfl-listen',JSON.stringify(v))}catch(e){}}};
+const tracks=()=>D.tracks.filter(t=>t.level===st.lv&&t.dir===st.dir);
+const cur=()=>tracks()[st.ti];
+function seg(el,items,key){el.innerHTML=items.map(([k,l])=>`<button aria-pressed="${st[key]===k}" data-k="${k}">${esc(l)}</button>`).join('');
+ el.onclick=e=>{const b=e.target.closest('button');if(!b)return;st[key]=b.dataset.k;st.ti=0;render();load(false)}}
+function render(){
+ seg($('lv'),LV,'lv');seg($('dir'),DIR,'dir');
+ const T=tracks();$('th').textContent=`Tracks · ${LV.find(l=>l[0]===st.lv)[1]} · ${DIR.find(d=>d[0]===st.dir)[1]}`;
+ $('tracks').innerHTML=T.map((t,i)=>`<li><button data-i="${i}" class="${i===st.ti?'on':''}"><span>Words ${t.first}–${t.last}</span><small>${fmt(t.secs)}</small></button></li>`).join('');
+ const t=cur();if(!t)return;const W=D.words[st.lv];
+ $('wh').textContent=`Words ${t.first}–${t.last}`;
+ $('words').innerHTML=W.slice(t.first-1,t.last).map((w,j)=>`<li><button data-j="${j}" id="w${j}"><span class="w">${esc(w[0])}</span><span class="p">${esc(w[1])}</span><span class="e">${esc(w[2])}</span><small>${t.first+j}</small></button></li>`).join('');
+ $('seal').textContent=DIR.find(d=>d[0]===st.dir)[1];
+}
+$('tracks').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.ti=+b.dataset.i;render();load(true)};
+$('words').onclick=e=>{const b=e.target.closest('button');if(!b)return;const m=cur().marks[+b.dataset.j];au.currentTime=Math.max(0,m[0]-0.05);play()};
+function load(autoplay,at){const t=cur();if(!t)return;st.wi=-1;au.src=t.file;au.playbackRate=+$('sp').value;
+ au.onloadedmetadata=()=>{if(at)au.currentTime=at;au.playbackRate=+$('sp').value};
+ $('now').innerHTML=`<b>${esc(LV.find(l=>l[0]===st.lv)[1])} · words ${t.first}–${t.last}</b>${esc(DIR.find(d=>d[0]===st.dir)[1])} · track ${st.ti+1} of ${tracks().length}`;
+ showWord(-1,false);meta();if(autoplay)play();save()}
+function play(){const p=au.play();if(p)p.catch(err=>{$('err').hidden=false;$('err').textContent='Playback was blocked. Press play again.'})}
+function showWord(j,reveal){const t=cur(),W=D.words[st.lv];
+ if(j<0){$('num').textContent=t?`${t.first}–${t.last}`:'—';$('hz').textContent='聽';$('py').textContent='tīng';$('en').textContent='listen';['py','en'].forEach(k=>$(k).classList.remove('hidden'));$('q').textContent='';return}
+ const w=W[t.first-1+j];const zhFirst=st.dir==='zh-en';const show=reveal||$('early').checked;
+ $('num').textContent='#'+(t.first+j);$('hz').textContent=w[0];$('py').textContent=w[1];$('en').textContent=w[2];
+ $('hz').classList.toggle('hidden',!zhFirst&&!show);$('py').classList.toggle('hidden',!show);$('en').classList.toggle('hidden',zhFirst&&!show);
+ $('q').textContent=show?'':(zhFirst?'What does it mean?':'How do you say it?');}
+function tick(){const t=cur();if(!t)return;const x=au.currentTime;
+ $('t0').textContent=fmt(x);$('t1').textContent=fmt(au.duration||t.secs);$('fill').style.width=(100*x/(au.duration||t.secs))+'%';
+ let j=-1;for(let k=0;k<t.marks.length;k++){if(t.marks[k][0]<=x+0.05)j=k;else break}
+ const rev=j>=0&&x>=t.marks[j][1]-0.05;
+ if(j!==st.wi){st.wi=j;const c=$('card');c.classList.remove('flip');void c.offsetWidth;c.classList.add('flip');
+  document.querySelectorAll('#words .on').forEach(b=>b.classList.remove('on'));const b=$('w'+j);if(b){b.classList.add('on');if(!document.hidden)b.scrollIntoView({block:'nearest'})}}
+ showWord(j,rev);}
+au.ontimeupdate=()=>{tick();if(Math.floor(au.currentTime)%5===0)save()};
+au.onplay=()=>{$('pp').textContent='❚❚';$('pp').setAttribute('aria-label','Pause')};
+au.onpause=()=>{$('pp').textContent='▶';$('pp').setAttribute('aria-label','Play');save()};
+au.onended=()=>nextTrack(true);
+au.onerror=()=>{$('err').hidden=false;$('err').textContent='This track could not be loaded. Try again in a moment.'};
+function nextTrack(auto){if(st.ti<tracks().length-1){st.ti++}else if(!auto||$('cont').checked){const i=LV.findIndex(l=>l[0]===st.lv);if(i<LV.length-1){st.lv=LV[i+1][0];st.ti=0}else if(auto)return;else return}else return;render();load(true)}
+function prevTrack(){if(au.currentTime>5){au.currentTime=0;return}if(st.ti>0){st.ti--;render();load(true)}}
+function jumpWord(d){const t=cur();if(!t)return;let j=st.wi+d;if(d<0&&st.wi>=0&&au.currentTime-t.marks[st.wi][0]>2)j=st.wi;j=Math.max(0,Math.min(t.marks.length-1,j));au.currentTime=t.marks[j][0]-0.05;}
+$('pp').onclick=()=>{if(!au.src)load(false);au.paused?play():au.pause()};
+$('nt').onclick=()=>nextTrack(false);$('pt').onclick=prevTrack;$('nw').onclick=()=>jumpWord(1);$('pw').onclick=()=>jumpWord(-1);
+$('sp').onchange=()=>{au.playbackRate=+$('sp').value;save()};$('early').onchange=()=>{tick();save()};$('cont').onchange=save;
+$('bar').onclick=e=>{const r=$('bar').getBoundingClientRect();if(au.duration)au.currentTime=au.duration*(e.clientX-r.left)/r.width};
+document.addEventListener('keydown',e=>{if(e.target.closest('select,input'))return;if(e.key===' '){e.preventDefault();$('pp').click()}else if(e.key==='ArrowRight')jumpWord(1);else if(e.key==='ArrowLeft')jumpWord(-1)});
+function meta(){if(!('mediaSession' in navigator))return;const t=cur();try{
+ navigator.mediaSession.metadata=new MediaMetadata({title:`Words ${t.first}–${t.last} (${DIR.find(d=>d[0]===st.dir)[1]})`,artist:'TOCFL Listening',album:LV.find(l=>l[0]===st.lv)[1]});
+ navigator.mediaSession.setActionHandler('nexttrack',()=>nextTrack(false));navigator.mediaSession.setActionHandler('previoustrack',prevTrack);
+ navigator.mediaSession.setActionHandler('play',play);navigator.mediaSession.setActionHandler('pause',()=>au.pause());}catch(e){}}
+function save(){store.set({lv:st.lv,dir:st.dir,ti:st.ti,at:au.currentTime||0,sp:$('sp').value,early:$('early').checked,cont:$('cont').checked})}
+fetch('data.json').then(r=>r.json()).then(d=>{D=d;const s=store.get();
+ if(s&&d.tracks.some(t=>t.level===s.lv&&t.dir===s.dir)){st.lv=s.lv;st.dir=s.dir;st.ti=s.ti||0;$('sp').value=s.sp||'1';$('early').checked=!!s.early;$('cont').checked=s.cont!==false}
+ if(!cur())st.ti=0;render();load(false,s&&s.at)}).catch(()=>{$('err').hidden=false;$('err').textContent='The word list could not be loaded.'});
+}
+</script></body></html>
